@@ -14,7 +14,24 @@ public class SecureVaultProxy2 {
      * @param args the command line arguments
      */
     public static void main(String[] args) {
-        // TODO code application logic here
+        String[] variables = {
+            Constantes.ENV_ACCESS_KEY_ID,
+            Constantes.ENV_PSK_SECRET,
+            Constantes.ENV_DB_USER,
+            Constantes.ENV_DB_PASS,
+            Constantes.ENV_AES_STORAGE_KEY,
+            Constantes.ENV_TOKEN_SECRET
+        };
+
+        System.out.println("=== Verificacion de Variables de Entorno ===");
+        for (String nombre : variables) {
+            String valor = System.getenv(nombre);
+            if (valor != null && !valor.trim().isEmpty()) {
+                System.out.println("[OK] " + nombre + " -> cargada (" + valor.length() + " caracteres)");
+            } else {
+                System.out.println("[ERROR] " + nombre + " -> NO encontrada (null)");
+            }
+        }
     }
-    
+
 }
