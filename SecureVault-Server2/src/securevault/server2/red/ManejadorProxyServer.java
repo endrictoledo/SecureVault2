@@ -36,14 +36,19 @@ public class ManejadorProxyServer implements Runnable {
     private static final long VENTANA_REPLAY_MS = 30_000L;
     private static final Gson GSON = new Gson();
 
+    private static final int MAX_M2M_BYTES = Constantes.MAX_TRAMA_BYTES * 2;
+
     private final Socket socketEntrante;
     private final String accessKeyEsperado;
-    private final String llavePublicaCoreB64;
+    private final EnrutadorCore enrutadorCore;
 
-    public ManejadorProxyServer(Socket socketEntrante, String accessKeyEsperado, String llavePublicaCoreB64) {
+    public ManejadorProxyServer(
+            Socket socketEntrante,
+            String accessKeyEsperado,
+            EnrutadorCore enrutadorCore) {
         this.socketEntrante = socketEntrante;
         this.accessKeyEsperado = accessKeyEsperado;
-        this.llavePublicaCoreB64 = llavePublicaCoreB64;
+        this.enrutadorCore = enrutadorCore;
     }
 
     @Override
@@ -61,7 +66,7 @@ public class ManejadorProxyServer implements Runnable {
             String lineaM2M;
             try {
                 lineaM2M = LectorTramaSeguro.leerLineaConLimite(
-                        socket.getInputStream(), Constantes.MAX_TRAMA_BYTES);
+                        socket.getInputStream(), MAX_M2M_BYTES);
             } catch (LectorTramaSeguro.TramaExcedidaException ex) {
                 System.err.println("[Core][ALERTA] Trama gigante rechazada desde " + ipOrigen);
                 responder(salida, RespuestaServidor.error("413_TRAMA_MUY_GRANDE", "Trama excedida."));
@@ -141,14 +146,9 @@ public class ManejadorProxyServer implements Runnable {
             System.out.println("[Core][OK] SobreM2M autenticado (" + sobre.getAccessKeyId()
                     + "). Trama recibida: " + tramaClienteJson.length() + " chars.");
 
-            // 7. Respuesta base del Día 3 (en el Día 4 aquí entra el descifrado RSA+AES y el router completo)
-            if (tramaClienteJson.contains(Constantes.ACCION_GET_PUBLIC_KEY)) {
-                responder(salida, RespuestaServidor.ok(
-                        "Llave pública RSA del Servidor Central", llavePublicaCoreB64));
-            } else {
-                responder(salida, RespuestaServidor.ok(
-                        "Canal M2M Proxy <-> Server verificado correctamente", null));
-            }
+            // 7. Enrutamiento del Día 4: descifrado híbrido RSA+AES, Login/MFA, Tokens y RBAC
+            RespuestaServidor respuesta = enrutadorCore.procesarTramaCliente(tramaClienteJson);
+            responder(salida, respuesta);
 
         } catch (IOException ex) {
             System.err.println("[Core] Conexión cerrada con " + ipOrigen + ": " + ex.getMessage());
