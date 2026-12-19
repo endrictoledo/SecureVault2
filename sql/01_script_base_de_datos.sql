@@ -1,8 +1,8 @@
-CREATE DATABASE IF NOT EXISTS securevault_db
+CREATE DATABASE IF NOT EXISTS securevault2_db
     CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
 
-USE securevault_db;
+USE securevault2_db;
 
 -- 1. TABLA: roles
 CREATE TABLE IF NOT EXISTS roles (
