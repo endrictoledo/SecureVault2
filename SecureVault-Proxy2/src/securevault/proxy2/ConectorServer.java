@@ -97,7 +97,7 @@ public class ConectorServer {
             BufferedReader entrada = new BufferedReader(new InputStreamReader(socketServer.getInputStream(), StandardCharsets.UTF_8));
 
             // Enviamos el SobreM2M firmado terminado en '\n'
-            salida.println(tramaClienteJson);
+            salida.println(sobreJson);
             salida.flush();
 
             // Leemos la respuesta del Core respetando también un límite máximo de bytes
