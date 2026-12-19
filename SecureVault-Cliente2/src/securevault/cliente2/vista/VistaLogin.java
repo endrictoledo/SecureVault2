@@ -16,9 +16,9 @@ import securevault.cliente2.seguridad.ServicioAuthCliente;
 import securevault.cliente2.seguridad.SesionCliente;
 
 /**
- * Pantalla de Login en 2 pasos:
- * Paso 1: usuario y contraseña (extraída a {@link SecretoSeguro}).
- * Paso 2: PIN MFA capturado exclusivamente con {@link TecladoVirtualPane}.
+ * Pantalla de Login en 2 pasos: Paso 1: usuario y contraseña (extraída a
+ * {@link SecretoSeguro}). Paso 2: PIN MFA capturado exclusivamente con
+ * {@link TecladoVirtualPane}.
  */
 public final class VistaLogin extends VBox {
 
@@ -68,7 +68,9 @@ public final class VistaLogin extends VBox {
         tecladoVirtual = new TecladoVirtualPane(new Runnable() {
             @Override
             public void run() {
-                btnVerificarMfa.setDisable(!tecladoVirtual.estaListoParaEnviar());
+                if (tecladoVirtual != null) {
+                    btnVerificarMfa.setDisable(!tecladoVirtual.estaListoParaEnviar());
+                }
             }
         });
 
