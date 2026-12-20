@@ -18,10 +18,12 @@ import securevault.server2.seguridad.CryptoAESUtil;
 import securevault.server2.seguridad.DatosToken;
 import securevault.server2.seguridad.PoliticaRBAC;
 import securevault.server2.seguridad.ServicioAutenticacionCore;
+import securevault.server2.seguridad.ServicioOrdenesServidor;
 
 /**
  * Enrutador central de acciones del Core tras superar la validación M2M.
- * Descifra la TramaCliente híbrida (RSA + AES-128/IV), valida Tokens, RBAC y despacha Auth/MFA/Logout.
+ * Descifra la TramaCliente híbrida (RSA + AES-128/IV), valida Tokens, RBAC y
+ * despacha Auth/MFA/Logout.
  */
 public final class EnrutadorCore {
 
@@ -29,10 +31,19 @@ public final class EnrutadorCore {
 
     private final AlmacenLlavesCore almacenLlaves;
     private final ServicioAutenticacionCore servicioAuth;
+    private final ServicioOrdenesServidor servicioOrdenes;
 
     public EnrutadorCore(AlmacenLlavesCore almacenLlaves, ServicioAutenticacionCore servicioAuth) {
+        this(almacenLlaves, servicioAuth, null);
+    }
+
+    public EnrutadorCore(
+            AlmacenLlavesCore almacenLlaves,
+            ServicioAutenticacionCore servicioAuth,
+            ServicioOrdenesServidor servicioOrdenes) {
         this.almacenLlaves = almacenLlaves;
         this.servicioAuth = servicioAuth;
+        this.servicioOrdenes = servicioOrdenes;
     }
 
     public RespuestaServidor procesarTramaCliente(String tramaJsonCliente) {
@@ -136,6 +147,25 @@ public final class EnrutadorCore {
             if (Constantes.ACCION_LOGOUT.equals(accion)) {
                 servicioAuth.logout(datosToken);
                 return RespuestaServidor.ok("Sesión cerrada y token revocado.", null);
+            }
+
+            if (servicioOrdenes != null) {
+                if (Constantes.ACCION_CREAR_ORDEN.equals(accion)) {
+                    return servicioOrdenes.crearOrden(datosToken, payload.getDatos(), payload.getFirmaDigital());
+                }
+                if (Constantes.ACCION_LISTAR_ORDENES.equals(accion)) {
+                    return servicioOrdenes.listarOrdenes(datosToken);
+                }
+                if (Constantes.ACCION_AUTORIZAR_ORDEN.equals(accion)) {
+                    return servicioOrdenes.resolverOrden(
+                            datosToken, payload.getDatos(), payload.getFirmaDigital(),
+                            ServicioOrdenesServidor.ESTADO_AUTORIZADA);
+                }
+                if (Constantes.ACCION_RECHAZAR_ORDEN.equals(accion)) {
+                    return servicioOrdenes.resolverOrden(
+                            datosToken, payload.getDatos(), payload.getFirmaDigital(),
+                            ServicioOrdenesServidor.ESTADO_RECHAZADA);
+                }
             }
 
             return RespuestaServidor.error(

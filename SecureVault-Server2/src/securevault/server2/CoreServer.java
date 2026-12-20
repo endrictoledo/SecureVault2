@@ -19,11 +19,13 @@ import securevault.server2.seguridad.AlmacenDesafiosMFA;
 import securevault.server2.seguridad.AlmacenLlavesCore;
 import securevault.server2.seguridad.ControlIntentosLogin;
 import securevault.server2.seguridad.ServicioAutenticacionCore;
+import securevault.server2.dao.OrdenDAO;
+import securevault.server2.seguridad.ServicioOrdenesServidor;
 
 /**
- * Punto de entrada del Servidor Central (SecureVault-Server2).
- * Escucha EXCLUSIVAMENTE en 127.0.0.1:9090, exige firma HMAC válida del Proxy
- * y enruta acciones cifradas híbridas (RSA + AES-128/IV) con Auth, MFA, Tokens y RBAC.
+ * Punto de entrada del Servidor Central (SecureVault-Server2). Escucha
+ * EXCLUSIVAMENTE en 127.0.0.1:9090, exige firma HMAC válida del Proxy y enruta
+ * acciones cifradas híbridas (RSA + AES-128/IV) con Auth, MFA, Tokens y RBAC.
  */
 public class CoreServer {
 
@@ -71,7 +73,9 @@ public class CoreServer {
                 tokenRevocadoDAO,
                 new AlmacenDesafiosMFA(),
                 new ControlIntentosLogin());
-        this.enrutadorCore = new EnrutadorCore(almacenLlaves, servicioAuth);
+        OrdenDAO ordenDAO = new OrdenDAO(conexionBD);
+        ServicioOrdenesServidor servicioOrdenes = new ServicioOrdenesServidor(ordenDAO, usuarioDAO);
+        this.enrutadorCore = new EnrutadorCore(almacenLlaves, servicioAuth, servicioOrdenes);
     }
 
     private static String leerEnvRequerida(String nombre) {
