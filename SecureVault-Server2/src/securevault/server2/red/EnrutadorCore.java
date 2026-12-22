@@ -19,6 +19,7 @@ import securevault.server2.seguridad.DatosToken;
 import securevault.server2.seguridad.PoliticaRBAC;
 import securevault.server2.seguridad.ServicioAutenticacionCore;
 import securevault.server2.seguridad.ServicioOrdenesServidor;
+import securevault.server2.seguridad.ServicioBitacoraCore;
 
 /**
  * Enrutador central de acciones del Core tras superar la validación M2M.
@@ -32,18 +33,17 @@ public final class EnrutadorCore {
     private final AlmacenLlavesCore almacenLlaves;
     private final ServicioAutenticacionCore servicioAuth;
     private final ServicioOrdenesServidor servicioOrdenes;
+    private final ServicioBitacoraCore servicioBitacora;
 
-    public EnrutadorCore(AlmacenLlavesCore almacenLlaves, ServicioAutenticacionCore servicioAuth) {
-        this(almacenLlaves, servicioAuth, null);
+    public EnrutadorCore(AlmacenLlavesCore almacenLlaves, ServicioAutenticacionCore servicioAuth, ServicioOrdenesServidor servicioOrdenes) {
+        this(almacenLlaves, servicioAuth, servicioOrdenes, null);
     }
 
-    public EnrutadorCore(
-            AlmacenLlavesCore almacenLlaves,
-            ServicioAutenticacionCore servicioAuth,
-            ServicioOrdenesServidor servicioOrdenes) {
+    public EnrutadorCore(AlmacenLlavesCore almacenLlaves, ServicioAutenticacionCore servicioAuth, ServicioOrdenesServidor servicioOrdenes, ServicioBitacoraCore servicioBitacora) {
         this.almacenLlaves = almacenLlaves;
         this.servicioAuth = servicioAuth;
         this.servicioOrdenes = servicioOrdenes;
+        this.servicioBitacora = servicioBitacora;
     }
 
     public RespuestaServidor procesarTramaCliente(String tramaJsonCliente) {
@@ -165,6 +165,14 @@ public final class EnrutadorCore {
                     return servicioOrdenes.resolverOrden(
                             datosToken, payload.getDatos(), payload.getFirmaDigital(),
                             ServicioOrdenesServidor.ESTADO_RECHAZADA);
+                }
+            }
+            if (servicioBitacora != null) {
+                if (Constantes.ACCION_CONSULTAR_BITACORA.equals(accion)) {
+                    return servicioBitacora.consultarBitacora(datosToken);
+                }
+                if (Constantes.ACCION_AUDITAR_BITACORA.equals(accion)) {
+                    return servicioBitacora.auditarBitacora(datosToken);
                 }
             }
 

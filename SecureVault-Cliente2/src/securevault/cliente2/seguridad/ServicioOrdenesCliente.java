@@ -19,10 +19,10 @@ import securevault.cliente2.red.ClienteTransporteHibrido;
 import securevault.cliente2.red.Constantes;
 
 /**
- * Servicio del Cliente para firmar y enviar órdenes (CREAR_ORDEN) y consultarlas (LISTAR_ORDENES)
- * viajando siempre cifrado con ClienteTransporteHibrido hacia localhost:8443 (Proxy).
+ * Servicio del Cliente para firmar y enviar órdenes (CREAR_ORDEN) y
+ * consultarlas (LISTAR_ORDENES) viajando siempre cifrado con
+ * ClienteTransporteHibrido hacia localhost:8443 (Proxy).
  */
-
 /**
  *
  * @author endri
@@ -36,10 +36,11 @@ public final class ServicioOrdenesCliente {
     }
 
     /**
-     * 1) Normaliza el monto a 2 decimales exactos (igual que MontoOrden en el Core).
-     * 2) Construye la cadena canónica: monto|beneficiario|descripcion|documentoRespaldo.
-     * 3) Firma con la llave privada local (.key) usando GestorLlavesLocal y limpia la memoria.
-     * 4) Envía CREAR_ORDEN cifrado híbrido + token de sesión al Proxy (8443).
+     * 1) Normaliza el monto a 2 decimales exactos (igual que MontoOrden en el
+     * Core). 2) Construye la cadena canónica:
+     * monto|beneficiario|descripcion|documentoRespaldo. 3) Firma con la llave
+     * privada local (.key) usando GestorLlavesLocal y limpia la memoria. 4)
+     * Envía CREAR_ORDEN cifrado híbrido + token de sesión al Proxy (8443).
      */
     public RespuestaServidor crearOrdenFirmada(
             SesionCliente sesion,
@@ -79,8 +80,8 @@ public final class ServicioOrdenesCliente {
     }
 
     /**
-     * Solicita LISTAR_ORDENES al Core (devuelve las órdenes propias si es OPERADOR,
-     * o las pendientes si es AUTORIZADOR).
+     * Solicita LISTAR_ORDENES al Core (devuelve las órdenes propias si es
+     * OPERADOR, o las pendientes si es AUTORIZADOR).
      */
     public List<OrdenResumenCliente> listarOrdenes(SesionCliente sesion)
             throws IOException, GeneralSecurityException {
@@ -110,6 +111,7 @@ public final class ServicioOrdenesCliente {
                     long idOrden = m.get("idOrden") instanceof Number
                             ? ((Number) m.get("idOrden")).longValue()
                             : 0L;
+                    boolean firmaValida = Boolean.TRUE.equals(m.get("firmaSolicitanteValida"));
                     resultado.add(new OrdenResumenCliente(
                             idOrden,
                             textoSeguro(m.get("monto")),
@@ -119,7 +121,8 @@ public final class ServicioOrdenesCliente {
                             textoSeguro(m.get("usernameSolicitante")),
                             textoSeguro(m.get("firmaSolicitante")),
                             textoSeguro(m.get("estado")),
-                            textoSeguro(m.get("fechaCreacion"))
+                            textoSeguro(m.get("fechaCreacion")),
+                            firmaValida
                     ));
                 }
             }
@@ -153,5 +156,44 @@ public final class ServicioOrdenesCliente {
 
     private static String textoSeguro(Object valor) {
         return valor == null ? "" : String.valueOf(valor);
+    }
+
+    /**
+     * Firma el dictamen del Autorizador con SHA256withRSA sobre: idOrden + "|"
+     * + estadoDecision + "|" + firmaSolicitante donde estadoDecision es
+     * "AUTORIZADA" o "RECHAZADA", envía el PIN MFA y limpia la memoria.
+     */
+    public RespuestaServidor resolverOrdenFirmada(
+            SesionCliente sesion,
+            GestorLlavesLocal gestorLlaves,
+            OrdenResumenCliente orden,
+            String estadoDecision,
+            SecretoSeguro secretoPin) throws IOException, GeneralSecurityException {
+
+        // 1. Cadena canónica exacta acordada con ServicioOrdenesServidor
+        String cadenaResolucion = orden.getIdOrden() + "|"
+                + estadoDecision + "|"
+                + orden.getFirmaSolicitante();
+
+        // 2. Firma digital del Autorizador (los bytes del .key se borran con Arrays.fill)
+        String firmaAutorizador = gestorLlaves.firmarConLlaveActual(cadenaResolucion);
+
+        String accion = "AUTORIZADA".equals(estadoDecision)
+                ? Constantes.ACCION_AUTORIZAR_ORDEN
+                : Constantes.ACCION_RECHAZAR_ORDEN;
+
+        char[] pinChars = secretoPin.consumirChars();
+        char[] tokenChars = sesion.copiarTokenChars();
+        Map<String, String> datos = new LinkedHashMap<>();
+        try {
+            datos.put("idOrden", String.valueOf(orden.getIdOrden()));
+            datos.put("pinMfa", new String(pinChars));
+            return transporte.enviarCifrado(accion, tokenChars, datos, firmaAutorizador);
+        } finally {
+            // Borramos el PIN y la copia del token de la RAM siempre
+            SecretoSeguro.limpiarArreglo(pinChars);
+            Arrays.fill(tokenChars, '\0');
+            datos.clear();
+        }
     }
 }

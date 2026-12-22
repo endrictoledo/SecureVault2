@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.ScrollPane?>
+<?import javafx.scene.control.Separator?>
+<?import javafx.scene.control.SplitPane?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane prefHeight="680.0" prefWidth="1040.0"
+            style="-fx-background-color: #f4f6f9;"
+            xmlns="http://javafx.com/javafx/8"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="securevault.cliente2.controlador.AutorizadorViewController">
+
+    <top>
+        <HBox alignment="CENTER_LEFT" spacing="12.0"
+              style="-fx-background-color: #1b2a49; -fx-padding: 14 20 14 20;">
+            <children>
+                <Label text="SecureVault — Panel de Autorizador / Supervisor"
+                       style="-fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold;" />
+                <Region HBox.hgrow="ALWAYS" />
+                <Label fx:id="lblSesion" text="Usuario: autorizador1 | Rol: AUTORIZADOR"
+                       style="-fx-text-fill: #d0dcf0; -fx-font-size: 12px;" />
+                <Button fx:id="btnActualizar" text="Actualizar Pendientes" onAction="#handleActualizar"
+                        style="-fx-background-color: #2e86c1; -fx-text-fill: white; -fx-font-weight: bold;" />
+                <Button fx:id="btnCerrarSesion" text="Cerrar Sesión" onAction="#handleCerrarSesion"
+                        style="-fx-background-color: #c0392b; -fx-text-fill: white; -fx-font-weight: bold;" />
+            </children>
+        </HBox>
+    </top>
+
+    <center>
+        <SplitPane dividerPositions="0.46">
+            <items>
+                <VBox spacing="10.0">
+                    <padding>
+                        <Insets top="14.0" right="12.0" bottom="14.0" left="14.0" />
+                    </padding>
+                    <children>
+                        <Label text="Órdenes Pendientes de Dictamen"
+                               style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1b2a49;" />
+                        <TableView fx:id="tblOrdenesPendientes" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colId" text="ID" prefWidth="48.0" />
+                                <TableColumn fx:id="colSolicitante" text="Solicitante" prefWidth="95.0" />
+                                <TableColumn fx:id="colMonto" text="Monto" prefWidth="95.0" />
+                                <TableColumn fx:id="colBeneficiario" text="Beneficiario" prefWidth="135.0" />
+                                <TableColumn fx:id="colFirma" text="Firma RSA" prefWidth="85.0" />
+                            </columns>
+                        </TableView>
+                    </children>
+                </VBox>
+
+                <ScrollPane fitToWidth="true" style="-fx-background-color: transparent;">
+                    <content>
+                        <VBox spacing="10.0">
+                            <padding>
+                                <Insets top="14.0" right="18.0" bottom="16.0" left="14.0" />
+                            </padding>
+                            <children>
+                                <Label text="1. Detalle y Verificación de Firma del Solicitante"
+                                       style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1b2a49;" />
+
+                                <Label fx:id="lblFirmaBadge"
+                                       text="Selecciona una orden pendiente para revisar su firma SHA256withRSA."
+                                       wrapText="true" maxWidth="Infinity"
+                                       style="-fx-padding: 8 12 8 12; -fx-background-color: #e5e8e8; -fx-font-weight: bold;" />
+
+                                <Label fx:id="lblResumenOrden" text="ID: — | Solicitante: — | Monto: —"
+                                       wrapText="true" style="-fx-font-weight: bold;" />
+                                <Label fx:id="lblBeneficiario" text="Beneficiario: —" wrapText="true" />
+
+                                <Label text="Descripción:" style="-fx-font-size: 12px; -fx-font-weight: bold;" />
+                                <TextArea fx:id="txtDescripcion" editable="false" prefRowCount="2" wrapText="true" />
+
+                                <Label text="Firma Digital del Solicitante (SHA256withRSA):" style="-fx-font-size: 12px; -fx-font-weight: bold;" />
+                                <TextArea fx:id="txtFirmaSolicitante" editable="false" prefRowCount="2" wrapText="true" />
+
+                                <HBox spacing="10.0" alignment="CENTER_LEFT">
+                                    <children>
+                                        <Label fx:id="lblDocumento" text="Documento de respaldo: —" HBox.hgrow="ALWAYS" wrapText="true" />
+                                        <Button fx:id="btnGuardarDocumento" text="Guardar / Ver Archivo"
+                                                onAction="#handleGuardarDocumento" disable="true" />
+                                    </children>
+                                </HBox>
+
+                                <Separator />
+
+                                <Label text="2. Dictamen con Llave Privada (.key) y PIN MFA (Teclado Virtual)"
+                                       style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1b2a49;" />
+
+                                <HBox spacing="8.0" alignment="CENTER_LEFT">
+                                    <children>
+                                        <TextField fx:id="txtLlavePrivada" editable="false" HBox.hgrow="ALWAYS"
+                                                   promptText="Selecciona tu archivo autorizador1_privada.key" />
+                                        <Button fx:id="btnCargarLlave" text="Cargar Llave (.key)" onAction="#handleCargarLlave" />
+                                    </children>
+                                </HBox>
+
+                                <HBox spacing="12.0" alignment="CENTER_RIGHT">
+                                    <children>
+                                        <Button fx:id="btnRechazar" text="Rechazar Orden (MFA + No Repudio)"
+                                                onAction="#handleRechazar" disable="true"
+                                                style="-fx-background-color: #c0392b; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 14 8 14;" />
+                                        <Button fx:id="btnAutorizar" text="Autorizar Orden (MFA + No Repudio)"
+                                                onAction="#handleAutorizar" disable="true"
+                                                style="-fx-background-color: #1e8449; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 14 8 14;" />
+                                    </children>
+                                </HBox>
+
+                                <Label fx:id="lblEstado" text="Listo." wrapText="true"
+                                       style="-fx-font-size: 12px; -fx-text-fill: #2c3e50;" />
+                            </children>
+                        </VBox>
+                    </content>
+                </ScrollPane>
+            </items>
+        </SplitPane>
+    </center>
+</BorderPane>

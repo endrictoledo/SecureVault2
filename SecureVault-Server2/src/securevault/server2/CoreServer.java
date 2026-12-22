@@ -21,6 +21,8 @@ import securevault.server2.seguridad.ControlIntentosLogin;
 import securevault.server2.seguridad.ServicioAutenticacionCore;
 import securevault.server2.dao.OrdenDAO;
 import securevault.server2.seguridad.ServicioOrdenesServidor;
+import securevault.server2.dao.BitacoraDAO;
+import securevault.server2.seguridad.ServicioBitacoraCore;
 
 /**
  * Punto de entrada del Servidor Central (SecureVault-Server2). Escucha
@@ -68,14 +70,18 @@ public class CoreServer {
         // 4. Inicializar servicio de autenticación, MFA, tokens revocados y RBAC
         UsuarioDAO usuarioDAO = new UsuarioDAO(conexionBD);
         TokenRevocadoDAO tokenRevocadoDAO = new TokenRevocadoDAO(conexionBD);
-        ServicioAutenticacionCore servicioAuth = new ServicioAutenticacionCore(
-                usuarioDAO,
-                tokenRevocadoDAO,
-                new AlmacenDesafiosMFA(),
-                new ControlIntentosLogin());
         OrdenDAO ordenDAO = new OrdenDAO(conexionBD);
-        ServicioOrdenesServidor servicioOrdenes = new ServicioOrdenesServidor(ordenDAO, usuarioDAO);
-        this.enrutadorCore = new EnrutadorCore(almacenLlaves, servicioAuth, servicioOrdenes);
+        BitacoraDAO bitacoraDAO = new BitacoraDAO(conexionBD);
+
+        ServicioAutenticacionCore servicioAuth = new ServicioAutenticacionCore(
+                usuarioDAO, tokenRevocadoDAO, new AlmacenDesafiosMFA(),
+                new ControlIntentosLogin(), bitacoraDAO);
+        ServicioOrdenesServidor servicioOrdenes = new ServicioOrdenesServidor(
+                ordenDAO, usuarioDAO, bitacoraDAO);
+        ServicioBitacoraCore servicioBitacora = new ServicioBitacoraCore(bitacoraDAO);
+
+        this.enrutadorCore = new EnrutadorCore(
+                almacenLlaves, servicioAuth, servicioOrdenes, servicioBitacora);
     }
 
     private static String leerEnvRequerida(String nombre) {

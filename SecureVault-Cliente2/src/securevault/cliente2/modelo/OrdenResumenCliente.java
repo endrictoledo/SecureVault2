@@ -5,8 +5,8 @@
 package securevault.cliente2.modelo;
 
 /**
- * Modelo visual de una orden recibida desde el Core (LISTAR_ORDENES)
- * para mostrarla en las tablas (TableView) del Cliente JavaFX.
+ * Modelo visual de una orden recibida desde el Core (LISTAR_ORDENES) para
+ * mostrarla en las tablas (TableView) del Cliente JavaFX.
  */
 /**
  *
@@ -23,17 +23,18 @@ public final class OrdenResumenCliente {
     private final String firmaSolicitante;
     private final String estado;
     private final String fechaCreacion;
+    private final boolean firmaSolicitanteValida;
 
-    public OrdenResumenCliente(
-            long idOrden,
-            String monto,
-            String beneficiario,
-            String descripcion,
-            String documentoRespaldo,
-            String usernameSolicitante,
-            String firmaSolicitante,
-            String estado,
-            String fechaCreacion) {
+    // Constructor existente (deja firmaSolicitanteValida = true por defecto)
+    public OrdenResumenCliente(long idOrden, String monto, String beneficiario, String descripcion,String documentoRespaldo, String usernameSolicitante, String firmaSolicitante,
+            String estado, String fechaCreacion) {
+        this(idOrden, monto, beneficiario, descripcion, documentoRespaldo,
+                usernameSolicitante, firmaSolicitante, estado, fechaCreacion, true);
+    }
+
+// Constructor completo usado por LISTAR_ORDENES del Autorizador
+    public OrdenResumenCliente(long idOrden, String monto, String beneficiario, String descripcion,String documentoRespaldo, String usernameSolicitante, String firmaSolicitante,
+            String estado, String fechaCreacion, boolean firmaSolicitanteValida) {
         this.idOrden = idOrden;
         this.monto = monto;
         this.beneficiario = beneficiario;
@@ -43,6 +44,11 @@ public final class OrdenResumenCliente {
         this.firmaSolicitante = firmaSolicitante;
         this.estado = estado;
         this.fechaCreacion = fechaCreacion;
+        this.firmaSolicitanteValida = firmaSolicitanteValida;
+    }
+
+    public boolean isFirmaSolicitanteValida() {
+        return firmaSolicitanteValida;
     }
 
     public long getIdOrden() {

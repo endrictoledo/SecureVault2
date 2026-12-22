@@ -23,6 +23,7 @@ import securevault.server2.dominio.ValidacionDominioException;
 import securevault.server2.modelo.OrdenFinanciera;
 import securevault.server2.modelo.RespuestaServidor;
 import securevault.server2.modelo.Usuario;
+import securevault.server2.dao.BitacoraDAO;
 
 /**
  *
@@ -40,10 +41,16 @@ public final class ServicioOrdenesServidor {
 
     private final OrdenDAO ordenDAO;
     private final UsuarioDAO usuarioDAO;
+    private final BitacoraDAO bitacoraDAO;
 
     public ServicioOrdenesServidor(OrdenDAO ordenDAO, UsuarioDAO usuarioDAO) {
+        this(ordenDAO, usuarioDAO, null);
+    }
+
+    public ServicioOrdenesServidor(OrdenDAO ordenDAO, UsuarioDAO usuarioDAO, BitacoraDAO bitacoraDAO) {
         this.ordenDAO = ordenDAO;
         this.usuarioDAO = usuarioDAO;
+        this.bitacoraDAO = bitacoraDAO;
     }
 
     /**
@@ -52,10 +59,7 @@ public final class ServicioOrdenesServidor {
      * usando su llave pública guardada en MySQL. 3) Guarda la orden con sus 4
      * campos sensibles CIFRADOS EN REPOSO.
      */
-    public RespuestaServidor crearOrden(
-            DatosToken datosToken,
-            Map<String, String> datos,
-            String firmaDigital) {
+    public RespuestaServidor crearOrden(DatosToken datosToken, Map<String, String> datos, String firmaDigital) {
 
         if (datos == null || esVacio(firmaDigital)) {
             return RespuestaServidor.error("400_BAD_REQUEST",
@@ -100,6 +104,8 @@ public final class ServicioOrdenesServidor {
             if (!firmaValida) {
                 System.err.println("[Core][ALERTA] Firma digital INVÁLIDA en CREAR_ORDEN de "
                         + datosToken.getUsername());
+                registrarBitacora(datosToken.getUsername(), "FIRMA_INVALIDA",
+                        "Firma digital inválida rechazada en CREAR_ORDEN");
                 return RespuestaServidor.error("403_FIRMA_INVALIDA",
                         "Firma digital del solicitante inválida (fallo de integridad / No Repudio).");
             }
@@ -112,6 +118,8 @@ public final class ServicioOrdenesServidor {
                     documento,
                     solicitante.getIdUsuario(),
                     firmaDigital.trim());
+            registrarBitacora(datosToken.getUsername(), "CREAR_ORDEN",
+                    "Orden #" + idOrden + " registrada y cifrada en reposo (monto $" + monto.textoCanonico() + ")");
 
             Map<String, Object> resultado = new LinkedHashMap<>();
             resultado.put("idOrden", idOrden);
@@ -142,6 +150,10 @@ public final class ServicioOrdenesServidor {
                 ordenes = ordenDAO.listarOrdenesPorSolicitante(datosToken.getIdUsuario());
             } else if (RolSistema.AUTORIZADOR.equals(datosToken.getRol())) {
                 ordenes = ordenDAO.listarOrdenesPendientes();
+                for (OrdenFinanciera o : ordenes) {
+                    boolean valida = verificarFirmaSolicitanteOrden(o);
+                    o.setFirmaSolicitanteValida(valida);
+                }
             } else {
                 return RespuestaServidor.error("403_ACCESO_DENEGADO",
                         "Su rol no tiene permiso para listar órdenes.");
@@ -162,8 +174,8 @@ public final class ServicioOrdenesServidor {
      * contra pin_mfa_hash). 5) Verificación de la firma digital SHA256withRSA
      * del Autorizador (No Repudio).
      */
-    public RespuestaServidor resolverOrden(DatosToken datosToken,Map<String, String> datos,
-            String firmaAutorizador,String estadoDecision) {
+    public RespuestaServidor resolverOrden(DatosToken datosToken, Map<String, String> datos,
+            String firmaAutorizador, String estadoDecision) {
 
         if (!ESTADO_AUTORIZADA.equals(estadoDecision) && !ESTADO_RECHAZADA.equals(estadoDecision)) {
             return RespuestaServidor.error("400_BAD_REQUEST", "Estado de resolución inválido.");
@@ -200,6 +212,8 @@ public final class ServicioOrdenesServidor {
             if (orden.getIdSolicitante() == datosToken.getIdUsuario()) {
                 System.err.println("[Core][ALERTA][SoD] Intento de auto-aprobación bloqueado para usuario #"
                         + datosToken.getIdUsuario() + " en orden #" + idOrden);
+                registrarBitacora(datosToken.getUsername(), "SOD_VIOLATION",
+                        "Intento de auto-resolución bloqueado en orden #" + idOrden);
                 return RespuestaServidor.error("403_SOD_VIOLATION",
                         "Segregación de Funciones: no puede autorizar ni rechazar su propia orden.");
             }
@@ -224,6 +238,8 @@ public final class ServicioOrdenesServidor {
             // CANDADO 4: VERIFICACIÓN MFA DE TRANSACCIÓN (PIN contra pin_mfa_hash del Autorizador)
             Usuario autorizador = usuarioDAO.buscarPorId(datosToken.getIdUsuario());
             if (autorizador == null || !autorizador.isActivo()) {
+                registrarBitacora(datosToken.getUsername(), "MFA_FALLIDO",
+                        "PIN MFA incorrecto al intentar resolver orden #" + idOrden);
                 return RespuestaServidor.error("401_NO_AUTORIZADO", "Autorizador no válido.");
             }
             boolean pinValido = HashUtil.verificarPBKDF2(
@@ -247,6 +263,8 @@ public final class ServicioOrdenesServidor {
                     pubAutorizador);
             if (!firmaAutorizadorValida) {
                 System.err.println("[Core][ALERTA] Firma digital del Autorizador INVÁLIDA en orden #" + idOrden);
+                registrarBitacora(datosToken.getUsername(), "FIRMA_INVALIDA",
+                        "Firma digital del autorizador inválida en orden #" + idOrden);
                 return RespuestaServidor.error("403_FIRMA_INVALIDA",
                         "Firma digital del autorizador inválida (fallo de No Repudio).");
             }
@@ -255,6 +273,7 @@ public final class ServicioOrdenesServidor {
             boolean actualizada = ordenDAO.actualizarResolucionOrden(
                     orden.getIdOrden(), estadoDecision, autorizador.getIdUsuario(), firmaAutorizador.trim());
             if (!actualizada) {
+
                 return RespuestaServidor.error("409_ORDEN_YA_RESUELTA",
                         "La orden ya había sido resuelta anteriormente.");
             }
@@ -265,6 +284,9 @@ public final class ServicioOrdenesServidor {
 
             System.out.println("[Core][ORDEN] Orden #" + idOrden + " marcada como " + estadoDecision
                     + " por " + datosToken.getUsername() + " (MFA + Firma RSA verificados).");
+            String accionLog = ESTADO_AUTORIZADA.equals(estadoDecision) ? "AUTORIZAR_ORDEN" : "RECHAZAR_ORDEN";
+            registrarBitacora(datosToken.getUsername(), accionLog,
+                    "Orden #" + idOrden + " resuelta como " + estadoDecision + " con MFA y firma RSA");
             return RespuestaServidor.ok("Orden " + estadoDecision + " correctamente.", resultado);
 
         } catch (SQLException ex) {
@@ -297,5 +319,27 @@ public final class ServicioOrdenesServidor {
 
     private static boolean esVacio(String texto) {
         return texto == null || texto.trim().isEmpty();
+    }
+
+    private void registrarBitacora(String usuario, String accion, String detalle) {
+        if (bitacoraDAO != null) {
+            bitacoraDAO.registrarEvento(usuario, accion, detalle);
+        }
+    }
+
+    private boolean verificarFirmaSolicitanteOrden(OrdenFinanciera orden) {
+        try {
+            Usuario solicitante = usuarioDAO.buscarPorId(orden.getIdSolicitante());
+            if (solicitante == null) {
+                return false;
+            }
+            PublicKey pub = CryptoRSAUtil.base64ALlavePublica(solicitante.getLlavePublicaRsa());
+            return FirmaDigitalUtil.verificar(
+                    orden.obtenerCadenaCanonicaCreacion().getBytes(StandardCharsets.UTF_8),
+                    orden.getFirmaSolicitante(),
+                    pub);
+        } catch (SQLException | GeneralSecurityException | IllegalArgumentException ex) {
+            return false;
+        }
     }
 }

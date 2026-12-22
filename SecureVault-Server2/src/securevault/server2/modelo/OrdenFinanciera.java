@@ -29,6 +29,7 @@ public class OrdenFinanciera {
     private String firmaAutorizador;
     private String fechaCreacion;
     private String fechaResolucion;
+    private boolean firmaSolicitanteValida;
 
     public OrdenFinanciera() {
     }
@@ -103,6 +104,14 @@ public class OrdenFinanciera {
 
     public String getFechaResolucion() {
         return fechaResolucion;
+    }
+
+    public boolean isFirmaSolicitanteValida() {
+        return firmaSolicitanteValida;
+    }
+
+    public void setFirmaSolicitanteValida(boolean firmaSolicitanteValida) {
+        this.firmaSolicitanteValida = firmaSolicitanteValida;
     }
 
     public String obtenerCadenaCanonicaCreacion() {
