@@ -238,14 +238,14 @@ public final class ServicioOrdenesServidor {
             // CANDADO 4: VERIFICACIÓN MFA DE TRANSACCIÓN (PIN contra pin_mfa_hash del Autorizador)
             Usuario autorizador = usuarioDAO.buscarPorId(datosToken.getIdUsuario());
             if (autorizador == null || !autorizador.isActivo()) {
-                registrarBitacora(datosToken.getUsername(), "MFA_FALLIDO",
-                        "PIN MFA incorrecto al intentar resolver orden #" + idOrden);
                 return RespuestaServidor.error("401_NO_AUTORIZADO", "Autorizador no válido.");
             }
             boolean pinValido = HashUtil.verificarPBKDF2(
                     pinChars, autorizador.getPinMfaHash(), autorizador.getPinMfaSalt());
             if (!pinValido) {
                 System.err.println("[Core][ALERTA] PIN MFA incorrecto al resolver orden #" + idOrden);
+                registrarBitacora(datosToken.getUsername(), "MFA_FALLIDO",
+                        "PIN MFA incorrecto al intentar resolver orden #" + idOrden);
                 return RespuestaServidor.error("401_MFA_INVALIDO",
                         "PIN MFA incorrecto para confirmar la operación.");
             }

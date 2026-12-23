@@ -146,9 +146,13 @@ public class ManejadorProxyServer implements Runnable {
             System.out.println("[Core][OK] SobreM2M autenticado (" + sobre.getAccessKeyId()
                     + "). Trama recibida: " + tramaClienteJson.length() + " chars.");
 
-            // 7. Enrutamiento del Día 4: descifrado híbrido RSA+AES, Login/MFA, Tokens y RBAC
-            RespuestaServidor respuesta = enrutadorCore.procesarTramaCliente(tramaClienteJson);
-            responder(salida, respuesta);
+            // 7. Enrutamiento con cifrado híbrido bidireccional (Ida y Vuelta):
+            // Descifra la petición del Cliente, ejecuta la lógica (Auth/Órdenes/Bitácora)
+            // y cifra la RespuestaServidor de regreso con la misma clave AES efímera + un IV nuevo.
+            // Así, ni siquiera Wireshark ni el Proxy pueden ver tokens o montos de vuelta.
+            String respuestaJson = enrutadorCore.procesarYSerializar(tramaClienteJson);
+            salida.println(respuestaJson);
+            salida.flush();
 
         } catch (IOException ex) {
             System.err.println("[Core] Conexión cerrada con " + ipOrigen + ": " + ex.getMessage());

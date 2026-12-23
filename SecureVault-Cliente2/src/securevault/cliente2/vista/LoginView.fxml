@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.PasswordField?>
+<?import javafx.scene.control.ProgressIndicator?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane prefHeight="560.0" prefWidth="520.0"
+            style="-fx-background-color: #f4f6f9;"
+            xmlns="http://javafx.com/javafx/8"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="securevault.cliente2.controlador.LoginViewController">
+
+    <top>
+        <VBox alignment="CENTER" spacing="4.0"
+              style="-fx-background-color: #1b2a49; -fx-padding: 18 20 18 20;">
+            <children>
+                <Label text="SecureVault — Acceso Seguro"
+                       style="-fx-text-fill: white; -fx-font-size: 18px; -fx-font-weight: bold;" />
+                <Label text="Autenticación Multicapa (RSA-2048 + AES-128 + MFA)"
+                       style="-fx-text-fill: #d0dcf0; -fx-font-size: 12px;" />
+            </children>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox alignment="CENTER" spacing="14.0">
+            <padding>
+                <Insets top="24.0" right="36.0" bottom="24.0" left="36.0" />
+            </padding>
+            <children>
+                <!-- Paso 1: Credenciales (Usuario y Contraseña extraída a SecretoSeguro) -->
+                <VBox fx:id="cajaCredenciales" spacing="10.0"
+                      style="-fx-background-color: white; -fx-padding: 20; -fx-border-color: #d5dbdb; -fx-border-radius: 6; -fx-background-radius: 6;">
+                    <children>
+                        <Label text="Paso 1: Credenciales de Acceso"
+                               style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1b2a49;" />
+
+                        <Label text="Usuario:" style="-fx-font-weight: bold;" />
+                        <TextField fx:id="campoUsuario" promptText="Ej. operador1, autorizador1 o auditor1" />
+
+                        <Label text="Contraseña:" style="-fx-font-weight: bold;" />
+                        <PasswordField fx:id="campoPassword" promptText="Ingresa tu contraseña" />
+
+                        <Button fx:id="btnIniciar" text="Iniciar Sesión"
+                                defaultButton="true" maxWidth="Infinity"
+                                onAction="#handleIniciarSesion"
+                                style="-fx-background-color: #1b4f72; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 9 14 9 14;" />
+                    </children>
+                </VBox>
+
+                <!-- Paso 2: Verificación MFA con Teclado Virtual Anti-Keylogger -->
+                <VBox fx:id="cajaMfa" alignment="CENTER" spacing="10.0" visible="false" managed="false"
+                      style="-fx-background-color: white; -fx-padding: 18; -fx-border-color: #d5dbdb; -fx-border-radius: 6; -fx-background-radius: 6;">
+                    <children>
+                        <Label text="Paso 2: Verificación MFA (Teclado Virtual)"
+                               style="-fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: #1b2a49;" />
+
+                        <Label fx:id="lblInfoMfa" text="Ingresa tu PIN MFA en el teclado virtual:"
+                               wrapText="true" style="-fx-text-fill: #2c3e50;" />
+
+                        <!-- Contenedor donde el controlador monta el TecladoVirtualPane -->
+                        <VBox fx:id="contenedorTeclado" alignment="CENTER" />
+
+                        <HBox alignment="CENTER" spacing="12.0">
+                            <children>
+                                <Button fx:id="btnCancelarMfa" text="Cancelar"
+                                        onAction="#handleCancelarMfa"
+                                        style="-fx-padding: 8 16 8 16;" />
+                                <Button fx:id="btnVerificarMfa" text="Verificar PIN MFA"
+                                        disable="true" onAction="#handleVerificarMfa"
+                                        style="-fx-background-color: #1e8449; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8 16 8 16;" />
+                            </children>
+                        </HBox>
+                    </children>
+                </VBox>
+
+                <ProgressIndicator fx:id="indicadorCarga" maxHeight="26.0" maxWidth="26.0" visible="false" />
+
+                <Label fx:id="lblEstado" text="" wrapText="true"
+                       style="-fx-font-size: 12px; -fx-text-fill: #2c3e50;" />
+            </children>
+        </VBox>
+    </center>
+</BorderPane>

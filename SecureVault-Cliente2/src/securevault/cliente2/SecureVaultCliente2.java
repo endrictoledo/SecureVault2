@@ -10,19 +10,23 @@ import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import securevault.cliente2.controlador.AuditorViewController;
 import securevault.cliente2.controlador.AutorizadorViewController;
+import securevault.cliente2.controlador.LoginViewController;
+import securevault.cliente2.controlador.OperadorViewController;
 import securevault.cliente2.red.ClienteTransporteHibrido;
 import securevault.cliente2.seguridad.ServicioAuthCliente;
 import securevault.cliente2.seguridad.ServicioBitacoraCliente;
 import securevault.cliente2.seguridad.ServicioOrdenesCliente;
 import securevault.cliente2.seguridad.SesionCliente;
-import securevault.cliente2.vista.VistaLogin;
-import securevault.cliente2.vista.VistaOperador;
 
 /**
- * Punto de entrada JavaFX de SecureVault-Cliente2. Redirige automáticamente a
- * la vista aislada según el rol firmado dentro del Token: OPERADOR ->
- * VistaOperador | AUTORIZADOR -> AutorizadorView.fxml | AUDITOR ->
- * AuditorView.fxml
+ * Punto de entrada JavaFX de SecureVault-Cliente2.
+ *
+ * Todas las pantallas están construidas con FXML + Controlador para mantener separación
+ * limpia entre vista y lógica:
+ * - Acceso: LoginView.fxml (Login + Teclado Virtual MFA)
+ * - OPERADOR -> OperadorView.fxml
+ * - AUTORIZADOR -> AutorizadorView.fxml
+ * - AUDITOR -> AuditorView.fxml
  */
 public class SecureVaultCliente2 extends Application {
 
@@ -33,6 +37,10 @@ public class SecureVaultCliente2 extends Application {
     private ServicioBitacoraCliente servicioBitacora;
     private SesionCliente sesionActiva;
 
+    /**
+     * Inicializa los servicios de comunicación segura hacia el Proxy (127.0.0.1:8443)
+     * y muestra la pantalla de inicio de sesión.
+     */
     @Override
     public void start(Stage stage) {
         this.escenarioPrincipal = stage;
@@ -43,22 +51,38 @@ public class SecureVaultCliente2 extends Application {
 
         mostrarLogin();
 
-        Scene escena = new Scene(raiz, 520, 560);
+        Scene escena = new Scene(raiz, 540, 580);
         escenarioPrincipal.setTitle("SecureVault2 — Cliente Seguro");
         escenarioPrincipal.setScene(escena);
         escenarioPrincipal.show();
     }
 
+    /**
+     * Carga LoginView.fxml mediante FXMLLoader e inyecta el callback que abrirá
+     * la vista aislada correspondiente al rol autenticado.
+     */
     private void mostrarLogin() {
-        VistaLogin vistaLogin = new VistaLogin(servicioAuth, sesion -> {
-            this.sesionActiva = sesion;
-            mostrarVistaPorRol(sesion);
-        });
-        raiz.getChildren().setAll(vistaLogin);
-        escenarioPrincipal.setWidth(520);
-        escenarioPrincipal.setHeight(560);
+        try {
+            FXMLLoader loader = new FXMLLoader(
+                    getClass().getResource("/securevault/cliente2/vista/LoginView.fxml"));
+            Parent vistaLogin = loader.load();
+            LoginViewController ctrl = loader.getController();
+            ctrl.inicializar(servicioAuth, sesion -> {
+                this.sesionActiva = sesion;
+                mostrarVistaPorRol(sesion);
+            });
+            raiz.getChildren().setAll(vistaLogin);
+            escenarioPrincipal.setWidth(540);
+            escenarioPrincipal.setHeight(580);
+        } catch (IOException ex) {
+            mostrarError("No se pudo cargar LoginView.fxml: " + ex.getMessage());
+        }
     }
 
+    /**
+     * Enrutador post-login: carga la vista FXML exclusiva del rol firmado dentro del Token.
+     * Ningún usuario puede abrir pantallas de otro rol (aislamiento visual + RBAC en Core).
+     */
     private void mostrarVistaPorRol(SesionCliente sesion) {
         Runnable alSalir = () -> {
             this.sesionActiva = null;
@@ -68,10 +92,14 @@ public class SecureVaultCliente2 extends Application {
         String rol = sesion.getRol();
         try {
             if ("OPERADOR".equals(rol)) {
-                VistaOperador vistaOp = new VistaOperador(servicioAuth, servicioOrdenes, sesion, alSalir);
+                FXMLLoader loader = new FXMLLoader(
+                        getClass().getResource("/securevault/cliente2/vista/OperadorView.fxml"));
+                Parent vistaOp = loader.load();
+                OperadorViewController ctrl = loader.getController();
+                ctrl.inicializarSesion(servicioAuth, servicioOrdenes, sesion, alSalir);
                 raiz.getChildren().setAll(vistaOp);
-                escenarioPrincipal.setWidth(900);
-                escenarioPrincipal.setHeight(680);
+                escenarioPrincipal.setWidth(940);
+                escenarioPrincipal.setHeight(700);
             } else if ("AUTORIZADOR".equals(rol)) {
                 FXMLLoader loader = new FXMLLoader(
                         getClass().getResource("/securevault/cliente2/vista/AutorizadorView.fxml"));
@@ -108,6 +136,9 @@ public class SecureVaultCliente2 extends Application {
         alerta.showAndWait();
     }
 
+    /**
+     * Si el usuario cierra la ventana con la X, limpia el token de sesión en memoria RAM.
+     */
     @Override
     public void stop() {
         if (sesionActiva != null) {
