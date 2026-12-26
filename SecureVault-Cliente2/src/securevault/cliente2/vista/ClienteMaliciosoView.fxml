@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextArea?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane prefHeight="560.0" prefWidth="720.0"
+            style="-fx-background-color: #f4f6f9;"
+            xmlns="http://javafx.com/javafx/8"
+            xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="securevault.cliente2.controlador.ClienteMaliciosoController">
+
+    <top>
+        <VBox alignment="CENTER" spacing="4.0"
+              style="-fx-background-color: #1b2a49; -fx-padding: 14 20 14 20;">
+            <children>
+                <Label text="SecureVault2 — Cliente Malicioso (Pentesting Controlado)"
+                       style="-fx-text-fill: white; -fx-font-size: 16px; -fx-font-weight: bold;" />
+                <Label text="Basado en EjemploJWTFX — Exclusivo para pruebas de seguridad autorizadas"
+                       style="-fx-text-fill: #d0dcf0; -fx-font-size: 12px;" />
+            </children>
+        </VBox>
+    </top>
+
+    <center>
+        <VBox spacing="12.0">
+            <padding>
+                <Insets top="18.0" right="22.0" bottom="18.0" left="22.0" />
+            </padding>
+            <children>
+                <VBox spacing="10.0"
+                      style="-fx-background-color: white; -fx-padding: 16; -fx-border-color: #d5dbdb; -fx-border-radius: 6; -fx-background-radius: 6;">
+                    <children>
+                        <GridPane hgap="10.0" vgap="8.0">
+                            <columnConstraints>
+                                <ColumnConstraints minWidth="145.0" prefWidth="150.0" />
+                                <ColumnConstraints hgrow="ALWAYS" />
+                            </columnConstraints>
+                            <children>
+                                <Label text="Escenario de ataque:" style="-fx-font-weight: bold;"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="0" />
+                                <ComboBox fx:id="cbEscenario" maxWidth="Infinity"
+                                          GridPane.columnIndex="1" GridPane.rowIndex="0" />
+
+                                <Label text="Host / Puerto objetivo:" style="-fx-font-weight: bold;"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="1" />
+                                <HBox spacing="8.0" GridPane.columnIndex="1" GridPane.rowIndex="1">
+                                    <children>
+                                        <TextField fx:id="tf_targetHost" promptText="127.0.0.1" HBox.hgrow="ALWAYS" />
+                                        <TextField fx:id="tf_targetPort" prefWidth="100.0" promptText="8443" />
+                                    </children>
+                                </HBox>
+
+                                <Label text="Token obtenido:" style="-fx-font-weight: bold;"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="2" />
+                                <TextField fx:id="tf_ingresarToken"
+                                           promptText="Pega aquí un token vigente de sesión (solo requerido en 3A, 3B y 3C)"
+                                           GridPane.columnIndex="1" GridPane.rowIndex="2" />
+
+                                <Label text="Firma Base64 (3C):" style="-fx-font-weight: bold;"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="3" />
+                                <TextField fx:id="tf_firmaOpcional"
+                                           promptText="Opcional: pega firma SHA256withRSA existente para voltear 1 bit"
+                                           GridPane.columnIndex="1" GridPane.rowIndex="3" />
+
+                                <Label text="Llave .key (3C):" style="-fx-font-weight: bold;"
+                                       GridPane.columnIndex="0" GridPane.rowIndex="4" />
+                                <HBox spacing="8.0" alignment="CENTER_LEFT"
+                                      GridPane.columnIndex="1" GridPane.rowIndex="4">
+                                    <children>
+                                        <Button fx:id="btnCargarLlave" text="Cargar .key (opcional)"
+                                                onAction="#handleCargarLlave" />
+                                        <Button fx:id="btnLimpiarLlave" text="Quitar"
+                                                onAction="#handleLimpiarLlave" />
+                                        <Label fx:id="lblLlave"
+                                               text="Sin llave local (se generará firma temporal alterada)"
+                                               style="-fx-text-fill: #5d6d7e; -fx-font-size: 11px;" />
+                                    </children>
+                                </HBox>
+                            </children>
+                        </GridPane>
+
+                        <Button fx:id="btnEjecutar" text="Presiona para realizar el ataque"
+                                maxWidth="Infinity" onAction="#btn_realizarAtaque"
+                                style="-fx-background-color: #c0392b; -fx-text-fill: white; -fx-font-weight: bold; -fx-font-size: 14px; -fx-padding: 9 14 9 14;" />
+                    </children>
+                </VBox>
+
+                <Label text="Resultados del ataque:" style="-fx-font-weight: bold; -fx-text-fill: #1b2a49;" />
+                <TextArea fx:id="ta_resultadoAtaque" editable="false" wrapText="true" VBox.vgrow="ALWAYS"
+                          promptText="Aquí aparecerá el código de respuesta y detalle del rechazo del servidor..."
+                          style="-fx-font-family: 'Consolas', monospace; -fx-font-size: 12px;" />
+            </children>
+        </VBox>
+    </center>
+</BorderPane>
