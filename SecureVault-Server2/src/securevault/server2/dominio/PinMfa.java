@@ -35,6 +35,28 @@ public final class PinMfa {
         return new PinMfa(textoCrudo == null ? null : textoCrudo.trim());
     }
 
+    /**
+     * Valida que el arreglo contenga exactamente 6 dígitos ASCII sin crear un {@code String}
+     * temporal (útil para flujos Read-Once desde {@code char[]}).
+     */
+    public static char[] validarComoChars(char[] pinCrudo) {
+        if (pinCrudo == null || pinCrudo.length != 6) {
+            throw new ValidacionDominioException(
+                    "PIN MFA inválido: debe contener exactamente 6 dígitos numéricos.");
+        }
+        char[] copia = new char[6];
+        for (int i = 0; i < 6; i++) {
+            char c = pinCrudo[i];
+            if (c < '0' || c > '9') {
+                java.util.Arrays.fill(copia, '\0');
+                throw new ValidacionDominioException(
+                        "PIN MFA inválido: debe contener exactamente 6 dígitos numéricos.");
+            }
+            copia[i] = c;
+        }
+        return copia;
+    }
+
     public String getValor() {
         return valor;
     }

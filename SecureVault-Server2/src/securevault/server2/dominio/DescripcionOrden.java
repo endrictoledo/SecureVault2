@@ -34,9 +34,10 @@ public final class DescripcionOrden {
                 || valor.length() > LONGITUD_MAX
                 || CARACTERES_CONTROL.matcher(valor).find()
                 || valor.contains("<")
-                || valor.contains(">")) {
+                || valor.contains(">")
+                || valor.contains("|")) {
             throw new ValidacionDominioException(
-                    "Descripción inválida (debe medir 5-500 caracteres, sin saltos de línea ni '<' / '>').");
+                    "Descripción inválida (debe medir 5-500 caracteres, sin saltos de línea, '<', '>' ni '|').");
         }
         this.valor = valor;
     }

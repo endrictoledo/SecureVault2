@@ -39,7 +39,7 @@ public final class GeneradorLlavesSetup {
         String[] usuarios = {"operador1", "autorizador1", "auditor1"};
         StringBuilder scriptSql = new StringBuilder();
         scriptSql.append("\n-- === PEGAR Y EJECUTAR EN MYSQL WORKBENCH ===\n");
-        scriptSql.append("USE securevault_db;\n\n");
+        scriptSql.append("USE securevault2_db;\n\n");
 
         try (Scanner scanner = new Scanner(System.in)) {
             System.out.println("\n=== 2. Generando llaves RSA y hashes PBKDF2 para usuarios ===");

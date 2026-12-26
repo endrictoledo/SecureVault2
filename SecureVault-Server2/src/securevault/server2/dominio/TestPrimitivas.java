@@ -26,6 +26,8 @@ public final class TestPrimitivas {
         probarRechazo("Monto con 3 decimales", () -> MontoOrden.of("100.999"));
         probarRechazo("Beneficiario con script", () -> NombreBeneficiario.of("<script>alert(1)</script>"));
         probarRechazo("Descripción con salto de línea (Log Injection)", () -> DescripcionOrden.of("Factura\nFalsa"));
+        probarRechazo("Descripción con delimitador '|'", () -> DescripcionOrden.of("Pago|REF-INYECTADA"));
+        probarRechazo("PIN MFA en char[] no numérico", () -> PinMfa.validarComoChars("12ab56".toCharArray()));
 
         System.out.println("=== [EXITO] Todas las Primitivas de Dominio funcionan correctamente ===");
     }

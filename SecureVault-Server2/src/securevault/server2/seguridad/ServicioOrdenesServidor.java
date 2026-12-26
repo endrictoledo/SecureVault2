@@ -4,14 +4,20 @@
  */
 package securevault.server2.seguridad;
 
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.PublicKey;
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import securevault.server2.dao.OrdenDAO;
 import securevault.server2.dao.UsuarioDAO;
 import securevault.server2.dominio.DescripcionOrden;
@@ -38,6 +44,12 @@ public final class ServicioOrdenesServidor {
 
     // Tope de tamaño para documentoRespaldo (ej. un archivo de 32 KB en Base64 ocupa ~44 KB)
     private static final int MAX_CHARS_DOCUMENTO = 100_000;
+    private static final int MAX_BYTES_ARCHIVO = 32 * 1024;
+    private static final String PREFIJO_ARCHIVO = "ARCHIVO:";
+    private static final Pattern PATRON_NOMBRE_ARCHIVO = Pattern.compile("^[\\p{L}0-9 ._()-]{1,120}$");
+    private static final byte[] MAGIC_PDF = {0x25, 0x50, 0x44, 0x46, 0x2D}; // %PDF-
+    private static final byte[] MAGIC_PNG = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+    private static final byte[] MAGIC_JPG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
 
     private final OrdenDAO ordenDAO;
     private final UsuarioDAO usuarioDAO;
@@ -231,6 +243,8 @@ public final class ServicioOrdenesServidor {
             if (!firmaSolicitanteValida) {
                 System.err.println("[Core][ALERTA] ¡La firma del solicitante en la orden #"
                         + idOrden + " NO coincide con los datos!");
+                registrarBitacora(datosToken.getUsername(), "FIRMA_INVALIDA",
+                        "Integridad comprometida: firma del solicitante inválida en orden #" + idOrden);
                 return RespuestaServidor.error("403_FIRMA_SOLICITANTE_INVALIDA",
                         "La integridad de la orden original está comprometida.");
             }
@@ -310,11 +324,101 @@ public final class ServicioOrdenesServidor {
             throw new ValidacionDominioException(
                     "El documento de respaldo excede el límite máximo permitido.");
         }
-        if (limpio.contains("\n") || limpio.contains("\r")) {
+        if (limpio.contains("\n") || limpio.contains("\r") || limpio.contains("|")) {
             throw new ValidacionDominioException(
-                    "El documento de respaldo no puede contener saltos de línea.");
+                    "El documento de respaldo no puede contener saltos de línea ni '|'.");
+        }
+        if (limpio.startsWith(PREFIJO_ARCHIVO)) {
+            validarArchivoAdjunto(limpio);
         }
         return limpio;
+    }
+
+    /**
+     * Valida estructura {@code ARCHIVO:<nombre>:<base64>}, nombre sin path traversal,
+     * tamaño máximo (32 KB) y firma binaria real (Magic Bytes) para PDF/PNG/JPG o UTF-8 para TXT.
+     */
+    private static void validarArchivoAdjunto(String codificado) {
+        String[] partes = codificado.split(":", 3);
+        if (partes.length != 3 || esVacio(partes[1]) || esVacio(partes[2])) {
+            throw new ValidacionDominioException("Formato de archivo adjunto inválido.");
+        }
+        String nombre = partes[1].trim();
+        if (!PATRON_NOMBRE_ARCHIVO.matcher(nombre).matches()
+                || nombre.contains("..")
+                || nombre.contains("/")
+                || nombre.contains("\\")
+                || nombre.endsWith(".")) {
+            throw new ValidacionDominioException("Nombre de archivo adjunto inválido o inseguro.");
+        }
+        int punto = nombre.lastIndexOf('.');
+        if (punto <= 0 || punto == nombre.length() - 1) {
+            throw new ValidacionDominioException("El archivo adjunto debe incluir una extensión permitida.");
+        }
+        String ext = nombre.substring(punto + 1).toLowerCase(Locale.ROOT);
+        byte[] bytes;
+        try {
+            bytes = Base64.getDecoder().decode(partes[2].trim());
+        } catch (IllegalArgumentException ex) {
+            throw new ValidacionDominioException("El contenido del archivo adjunto no es Base64 válido.");
+        }
+        try {
+            if (bytes.length == 0 || bytes.length > MAX_BYTES_ARCHIVO) {
+                throw new ValidacionDominioException(
+                        "El archivo adjunto debe pesar entre 1 byte y 32 KB.");
+            }
+            if ("pdf".equals(ext)) {
+                if (!coincidePrefijo(bytes, MAGIC_PDF)) {
+                    throw new ValidacionDominioException(
+                            "El archivo .pdf no coincide con los Magic Bytes de un PDF real.");
+                }
+            } else if ("png".equals(ext)) {
+                if (!coincidePrefijo(bytes, MAGIC_PNG)) {
+                    throw new ValidacionDominioException(
+                            "El archivo .png no coincide con los Magic Bytes de un PNG real.");
+                }
+            } else if ("jpg".equals(ext) || "jpeg".equals(ext)) {
+                if (!coincidePrefijo(bytes, MAGIC_JPG)) {
+                    throw new ValidacionDominioException(
+                            "El archivo de imagen JPG no coincide con sus Magic Bytes reales.");
+                }
+            } else if ("txt".equals(ext)) {
+                validarTextoUtf8Seguro(bytes);
+            } else {
+                throw new ValidacionDominioException(
+                        "Extensión no permitida en respaldo (solo .pdf, .png, .jpg, .jpeg, .txt).");
+            }
+        } finally {
+            Arrays.fill(bytes, (byte) 0);
+        }
+    }
+
+    private static boolean coincidePrefijo(byte[] datos, byte[] prefijo) {
+        if (datos.length < prefijo.length) {
+            return false;
+        }
+        for (int i = 0; i < prefijo.length; i++) {
+            if (datos[i] != prefijo[i]) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void validarTextoUtf8Seguro(byte[] bytes) {
+        for (byte b : bytes) {
+            if (b == 0) {
+                throw new ValidacionDominioException("El archivo .txt contiene bytes binarios no permitidos.");
+            }
+        }
+        try {
+            StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes));
+        } catch (CharacterCodingException ex) {
+            throw new ValidacionDominioException("El archivo .txt no contiene texto UTF-8 válido.");
+        }
     }
 
     private static boolean esVacio(String texto) {

@@ -2,9 +2,15 @@ package securevault.cliente2.controlador;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
@@ -41,6 +47,9 @@ public final class OperadorViewController {
 
     // Límite seguro para documento adjunto (32 KB crudos -> ~44 KB en Base64, bajo el límite del Proxy)
     private static final long MAX_BYTES_ADJUNTO = 32L * 1024L;
+    private static final byte[] MAGIC_PDF = {0x25, 0x50, 0x44, 0x46, 0x2D}; // %PDF-
+    private static final byte[] MAGIC_PNG = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+    private static final byte[] MAGIC_JPG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
 
     @FXML
     private Label lblSesion;
@@ -147,10 +156,14 @@ public final class OperadorViewController {
         Window ventana = btnCargarLlave.getScene() != null ? btnCargarLlave.getScene().getWindow() : null;
         File archivo = fc.showOpenDialog(ventana);
         if (archivo != null) {
-            gestorLlaves.establecerArchivoLlave(archivo);
-            lblRutaLlave.setStyle("-fx-text-fill: #1e8449; -fx-font-weight: bold;");
-            String carpetaPadre = archivo.getParentFile() != null ? archivo.getParentFile().getName() : "";
-            lblRutaLlave.setText("Llave cargada: " + archivo.getName() + " (" + carpetaPadre + ")");
+            try {
+                gestorLlaves.establecerArchivoLlave(archivo);
+                lblRutaLlave.setStyle("-fx-text-fill: #1e8449; -fx-font-weight: bold;");
+                String carpetaPadre = archivo.getParentFile() != null ? archivo.getParentFile().getName() : "";
+                lblRutaLlave.setText("Llave cargada: " + archivo.getName() + " (" + carpetaPadre + ")");
+            } catch (IllegalArgumentException ex) {
+                mostrarAlerta(Alert.AlertType.ERROR, "Llave no válida", ex.getMessage());
+            }
         }
     }
 
@@ -162,10 +175,9 @@ public final class OperadorViewController {
     private void handleSeleccionarDocumentoRespaldo() {
         FileChooser fc = new FileChooser();
         fc.setTitle("Adjuntar documento de respaldo (máximo 32 KB)");
-        fc.getExtensionFilters().addAll(
-                new FileChooser.ExtensionFilter("Documentos permitidos (*.pdf, *.txt, *.png, *.jpg)",
-                        "*.pdf", "*.txt", "*.png", "*.jpg"),
-                new FileChooser.ExtensionFilter("Todos los archivos", "*.*"));
+        fc.getExtensionFilters().add(
+                new FileChooser.ExtensionFilter("Documentos permitidos (*.pdf, *.png, *.jpg, *.jpeg, *.txt)",
+                        "*.pdf", "*.png", "*.jpg", "*.jpeg", "*.txt"));
         Window ventana = btnAdjuntar.getScene() != null ? btnAdjuntar.getScene().getWindow() : null;
         File archivo = fc.showOpenDialog(ventana);
         if (archivo == null) {
@@ -176,13 +188,30 @@ public final class OperadorViewController {
                     "El documento debe pesar entre 1 byte y 32 KB (peso actual: " + archivo.length() + " bytes).");
             return;
         }
+        String nombreSeguro = sanitizarNombreArchivo(archivo.getName());
+        String ext = obtenerExtension(nombreSeguro);
+        if (ext == null) {
+            mostrarAlerta(Alert.AlertType.WARNING, "Extensión no permitida",
+                    "Solo se permiten archivos .pdf, .png, .jpg, .jpeg o .txt.");
+            return;
+        }
+        byte[] bytes = null;
         try {
-            byte[] bytes = Files.readAllBytes(archivo.toPath());
+            bytes = Files.readAllBytes(archivo.toPath());
+            if (!validarMagicBytes(ext, bytes)) {
+                mostrarAlerta(Alert.AlertType.WARNING, "Contenido inválido",
+                        "El encabezado real (Magic Bytes) del archivo no corresponde a ." + ext + ".");
+                return;
+            }
             String b64 = Base64.getEncoder().encodeToString(bytes);
-            adjuntoBase64 = "ARCHIVO:" + archivo.getName() + ":" + b64;
-            lblAdjunto.setText("Adjunto listo: " + archivo.getName() + " (" + archivo.length() + " bytes)");
+            adjuntoBase64 = "ARCHIVO:" + nombreSeguro + ":" + b64;
+            lblAdjunto.setText("Adjunto listo: " + nombreSeguro + " (" + archivo.length() + " bytes)");
         } catch (IOException ex) {
             mostrarAlerta(Alert.AlertType.ERROR, "Error al leer archivo", ex.getMessage());
+        } finally {
+            if (bytes != null) {
+                Arrays.fill(bytes, (byte) 0);
+            }
         }
     }
 
@@ -323,6 +352,68 @@ public final class OperadorViewController {
         txtReferenciaDoc.clear();
         adjuntoBase64 = null;
         lblAdjunto.setText("Sin archivo adjunto (opcional si escribes referencia)");
+    }
+
+    private static String sanitizarNombreArchivo(String raw) {
+        String limpio = raw.replace('\\', '_').replace('/', '_').replace(':', '_').replace('|', '_').trim();
+        while (limpio.contains("..")) {
+            limpio = limpio.replace("..", ".");
+        }
+        return limpio;
+    }
+
+    private static String obtenerExtension(String nombre) {
+        int punto = nombre.lastIndexOf('.');
+        if (punto <= 0 || punto == nombre.length() - 1) {
+            return null;
+        }
+        String ext = nombre.substring(punto + 1).toLowerCase(Locale.ROOT);
+        if ("pdf".equals(ext) || "png".equals(ext) || "jpg".equals(ext)
+                || "jpeg".equals(ext) || "txt".equals(ext)) {
+            return ext;
+        }
+        return null;
+    }
+
+    private static boolean validarMagicBytes(String ext, byte[] bytes) {
+        if ("pdf".equals(ext)) {
+            return coincidePrefijo(bytes, MAGIC_PDF);
+        }
+        if ("png".equals(ext)) {
+            return coincidePrefijo(bytes, MAGIC_PNG);
+        }
+        if ("jpg".equals(ext) || "jpeg".equals(ext)) {
+            return coincidePrefijo(bytes, MAGIC_JPG);
+        }
+        if ("txt".equals(ext)) {
+            for (byte b : bytes) {
+                if (b == 0) {
+                    return false;
+                }
+            }
+            try {
+                StandardCharsets.UTF_8.newDecoder()
+                        .onMalformedInput(CodingErrorAction.REPORT)
+                        .onUnmappableCharacter(CodingErrorAction.REPORT)
+                        .decode(ByteBuffer.wrap(bytes));
+                return true;
+            } catch (CharacterCodingException ex) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+    private static boolean coincidePrefijo(byte[] datos, byte[] prefijo) {
+        if (datos.length < prefijo.length) {
+            return false;
+        }
+        for (int i = 0; i < prefijo.length; i++) {
+            if (datos[i] != prefijo[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

@@ -213,7 +213,7 @@ public final class SuiteIntegracionFinal {
                     + " listada cifrada y firma RSA del solicitante validada por el Core.");
 
             // --- PRUEBA 5 (PENTESTING 3A): Alterar 1 carácter del payload del Token -> 401 ---
-            String[] partesToken = tokenOp.split("\\.");
+            String[] partesToken = tokenOp.split("\\.", -1);
             String payloadOriginal = new String(
                     Base64.getUrlDecoder().decode(partesToken[1]), StandardCharsets.UTF_8);
             String payloadEscalado = payloadOriginal.replace("OPERADOR", "AUDITOR");
@@ -281,7 +281,40 @@ public final class SuiteIntegracionFinal {
                     + ((Number) mapaAudit.get("totalRegistros")).intValue()
                     + " eventos verificados desde GENESIS).");
 
-            System.out.println("\n=== [EXITO TOTAL] Las 8 pruebas de Integración y Pentesting pasaron al 100% ===");
+            // --- PRUEBA 9: JSON sin cifrar malformado (accion no string) -> 400_CIFRADO_REQUERIDO ---
+            String respMalformada = enviarViaM2M(puertoCore, accessKeyId, pskSecret, "{\"accion\":123}");
+            RespuestaServidor rMal = GSON.fromJson(respMalformada, RespuestaServidor.class);
+            verificar(rMal != null && !rMal.isExito()
+                    && "400_CIFRADO_REQUERIDO".equals(rMal.getCodigo()),
+                    "JSON malformado sin cifrar debió responder 400_CIFRADO_REQUERIDO.");
+            System.out.println("[OK] 9) Trama malformada sin cifrar rechazada sin excepción ("
+                    + rMal.getCodigo() + ").");
+
+            // --- PRUEBA 10: Adjunto .pdf con Magic Bytes falsos (ejecutable MZ...) -> 400_BAD_REQUEST ---
+            String tokenOp2 = TokenUtil.generarToken(op.getIdUsuario(), "operador1", "OPERADOR");
+            String falsoPdfB64 = Base64.getEncoder().encodeToString(new byte[]{'M', 'Z', 0x00, 0x01, 0x02});
+            String docFalso = "ARCHIVO:factura_falsa.pdf:" + falsoPdfB64;
+            String cadenaDocFalso = monto + "|" + beneficiario + "|" + descripcion + "|" + docFalso;
+            String firmaDocFalso = FirmaDigitalUtil.firmar(
+                    cadenaDocFalso.getBytes(StandardCharsets.UTF_8), privOperador);
+            Map<String, String> datosDocFalso = new LinkedHashMap<>(datosOrden);
+            datosDocFalso.put("documentoRespaldo", docFalso);
+            IntercambioCifrado resDocFalso = enviarHibridoViaM2M(
+                    puertoCore, accessKeyId, pskSecret, llavePublicaCore,
+                    Constantes.ACCION_CREAR_ORDEN, tokenOp2, datosDocFalso, firmaDocFalso);
+            verificar(!resDocFalso.respuesta.isExito()
+                    && "400_BAD_REQUEST".equals(resDocFalso.respuesta.getCodigo()),
+                    "PDF falso (Magic Bytes MZ) debió rechazarse con 400_BAD_REQUEST, llegó: "
+                            + resDocFalso.respuesta.getCodigo());
+            System.out.println("[OK] 10) Magic Bytes: .pdf falso (MZ) rechazado ("
+                    + resDocFalso.respuesta.getCodigo() + ").");
+
+            enviarHibridoViaM2M(
+                    puertoCore, accessKeyId, pskSecret, llavePublicaCore,
+                    Constantes.ACCION_LOGOUT, tokenOp2,
+                    Collections.<String, String>emptyMap(), null);
+
+            System.out.println("\n=== [EXITO TOTAL] Las 10 pruebas de Integración y Pentesting pasaron al 100% ===");
         } finally {
             pool.shutdownNow();
         }

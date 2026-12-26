@@ -97,7 +97,7 @@ public final class EnrutadorCore {
 
         // Única petición permitida sin cifrado previo: GET_PUBLIC_KEY (la llave pública se puede compartir)
         if (!jsonObj.has("claveAesCifradaRSA") && !jsonObj.has("payloadCifradoAES")) {
-            String accion = jsonObj.has("accion") ? jsonObj.get("accion").getAsString() : null;
+            String accion = extraerAccionTexto(jsonObj);
             if (Constantes.ACCION_GET_PUBLIC_KEY.equals(accion)) {
                 return GSON.toJson(responderPublicKey());
             }
@@ -167,7 +167,7 @@ public final class EnrutadorCore {
 
         // Única petición previa a obtener la llave pública del Core: GET_PUBLIC_KEY
         if (!jsonObj.has("claveAesCifradaRSA") && !jsonObj.has("payloadCifradoAES")) {
-            String accion = jsonObj.has("accion") ? jsonObj.get("accion").getAsString() : null;
+            String accion = extraerAccionTexto(jsonObj);
             if (Constantes.ACCION_GET_PUBLIC_KEY.equals(accion)) {
                 return responderPublicKey();
             }
@@ -324,6 +324,18 @@ public final class EnrutadorCore {
             System.err.println("[Core] Error criptográfico en acción " + accion + ": " + ex.getMessage());
             return RespuestaServidor.error("500_ERROR_CRIPTO", "Error criptográfico en el servidor.");
         }
+    }
+
+    private static String extraerAccionTexto(JsonObject jsonObj) {
+        if (jsonObj == null || !jsonObj.has("accion")) {
+            return null;
+        }
+        JsonElement accionElem = jsonObj.get("accion");
+        if (accionElem == null || accionElem.isJsonNull()
+                || !accionElem.isJsonPrimitive() || !accionElem.getAsJsonPrimitive().isString()) {
+            return null;
+        }
+        return accionElem.getAsString();
     }
 
     private static boolean esVacio(String s) {

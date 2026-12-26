@@ -95,8 +95,7 @@ public final class ServicioAutenticacionCore {
                 throw new ExcepcionAutenticacion(CODIGO_NO_AUTORIZADO, ERR_MFA);
             }
             try {
-                PinMfa pin = PinMfa.of(new String(pinMfaChars));
-                pinValidadoChars = pin.aChars();
+                pinValidadoChars = PinMfa.validarComoChars(pinMfaChars);
             } catch (ValidacionDominioException ex) {
                 throw new ExcepcionAutenticacion(CODIGO_NO_AUTORIZADO, ERR_MFA);
             }
@@ -104,7 +103,8 @@ public final class ServicioAutenticacionCore {
             AlmacenDesafiosMFA.ResultadoMfa resultado
                     = almacenMfa.verificarYConsumir(challengeId, pinValidadoChars);
             if (!resultado.isValido()) {
-                registrarBitacora("DESCONOCIDO", "VERIFY_MFA_FALLIDO", "PIN MFA inválido o desafío expirado");
+                String usuarioFallo = resultado.getUsername() != null ? resultado.getUsername() : "DESCONOCIDO";
+                registrarBitacora(usuarioFallo, "VERIFY_MFA_FALLIDO", "PIN MFA inválido o desafío expirado");
                 throw new ExcepcionAutenticacion(CODIGO_NO_AUTORIZADO, ERR_MFA);
             }
 
@@ -135,12 +135,12 @@ public final class ServicioAutenticacionCore {
             throws SQLException, ExcepcionAutenticacion {
         DatosToken datos = TokenUtil.extraerDatosSiEsValido(token);
         if (datos == null) {
-            registrarBitacora(datos != null ? datos.getUsername() : "DESCONOCIDO", "TOKEN_INVALIDO", "Token alterado, expirado o revocado al intentar " + accion);
+            registrarBitacora("DESCONOCIDO", "TOKEN_INVALIDO", "Token alterado o expirado al intentar " + accion);
             throw new ExcepcionAutenticacion(CODIGO_NO_AUTORIZADO, ERR_TOKEN);
         }
 
         if (tokenRevocadoDAO.estaRevocado(datos.getJti())) {
-            registrarBitacora(datos != null ? datos.getUsername() : "DESCONOCIDO", "TOKEN_INVALIDO", "Token alterado, expirado o revocado al intentar " + accion);
+            registrarBitacora(datos.getUsername(), "TOKEN_REVOCADO", "Token revocado al intentar " + accion);
             throw new ExcepcionAutenticacion(CODIGO_NO_AUTORIZADO, ERR_TOKEN);
         }
 

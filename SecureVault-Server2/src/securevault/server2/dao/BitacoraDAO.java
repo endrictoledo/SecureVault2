@@ -110,12 +110,12 @@ public final class BitacoraDAO {
         return lista;
     }
 
-    // Limpia saltos de línea (evita Log Injection) y limita longitud máxima
+    // Limpia saltos de línea (evita Log Injection) y '|' (protege la cadena canónica SHA-256)
     private static String limpiarTexto(String raw, String valorDefault, int maxLen) {
         if (raw == null || raw.trim().isEmpty()) {
             return valorDefault;
         }
-        String limpio = raw.trim().replace('\n', ' ').replace('\r', ' ');
+        String limpio = raw.trim().replace('\n', ' ').replace('\r', ' ').replace('|', '/');
         return limpio.length() > maxLen ? limpio.substring(0, maxLen) : limpio;
     }
 }

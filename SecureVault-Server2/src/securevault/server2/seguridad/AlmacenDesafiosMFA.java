@@ -67,7 +67,7 @@ public final class AlmacenDesafiosMFA {
         synchronized (entrada) {
             if (entrada.consumido || System.currentTimeMillis() > entrada.expiraEnMs) {
                 desafios.remove(clave, entrada);
-                return ResultadoMfa.rechazado();
+                return ResultadoMfa.rechazado(entrada.username);
             }
 
             boolean coincide = HashUtil.verificarPBKDF2(
@@ -83,7 +83,7 @@ public final class AlmacenDesafiosMFA {
                 entrada.consumido = true;
                 desafios.remove(clave, entrada);
             }
-            return ResultadoMfa.rechazado();
+            return ResultadoMfa.rechazado(entrada.username);
         }
     }
 
@@ -131,6 +131,10 @@ public final class AlmacenDesafiosMFA {
 
         public static ResultadoMfa rechazado() {
             return new ResultadoMfa(false, 0, null, null);
+        }
+
+        public static ResultadoMfa rechazado(String username) {
+            return new ResultadoMfa(false, 0, username, null);
         }
 
         public static ResultadoMfa aceptado(int idUsuario, String username, String rol) {

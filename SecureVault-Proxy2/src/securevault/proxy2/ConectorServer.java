@@ -5,9 +5,7 @@
 package securevault.proxy2;
 
 import com.google.gson.Gson;
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
 import java.net.InetSocketAddress;
@@ -94,7 +92,6 @@ public class ConectorServer {
             socketServer.setSoTimeout(Constantes.TIMEOUT_SOCKET_MS);
 
             PrintWriter salida = new PrintWriter(new OutputStreamWriter(socketServer.getOutputStream(), StandardCharsets.UTF_8), true);
-            BufferedReader entrada = new BufferedReader(new InputStreamReader(socketServer.getInputStream(), StandardCharsets.UTF_8));
 
             // Enviamos el SobreM2M firmado terminado en '\n'
             salida.println(sobreJson);

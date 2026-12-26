@@ -3,8 +3,8 @@ CREATE USER IF NOT EXISTS 'usuario_menor_privilegio'@'localhost'
 
 REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'usuario_menor_privilegio'@'localhost';
 
-GRANT SELECT, INSERT, UPDATE ON securevault2_db.roles TO 'usuario_menor_privilegio'@'localhost';
-GRANT SELECT, INSERT, UPDATE ON securevault2_db.usuarios TO 'usuario_menor_privilegio'@'localhost';
+GRANT SELECT ON securevault2_db.roles TO 'usuario_menor_privilegio'@'localhost';
+GRANT SELECT ON securevault2_db.usuarios TO 'usuario_menor_privilegio'@'localhost';
 GRANT SELECT, INSERT, UPDATE ON securevault2_db.ordenes TO 'usuario_menor_privilegio'@'localhost';
 GRANT SELECT, INSERT, UPDATE ON securevault2_db.tokens_revocados TO 'usuario_menor_privilegio'@'localhost';
 

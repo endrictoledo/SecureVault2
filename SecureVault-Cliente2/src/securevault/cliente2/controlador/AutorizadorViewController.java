@@ -167,9 +167,13 @@ public final class AutorizadorViewController {
         fc.getExtensionFilters().add(new FileChooser.ExtensionFilter("Llaves privadas (*.key)", "*.key"));
         File archivo = fc.showOpenDialog(obtenerVentana());
         if (archivo != null) {
-            gestorLlaves.establecerArchivoLlave(archivo);
-            txtLlavePrivada.setText(archivo.getAbsolutePath());
-            actualizarEstadoBotones();
+            try {
+                gestorLlaves.establecerArchivoLlave(archivo);
+                txtLlavePrivada.setText(archivo.getAbsolutePath());
+                actualizarEstadoBotones();
+            } catch (IllegalArgumentException ex) {
+                mostrarAlerta(Alert.AlertType.ERROR, "Llave no válida", ex.getMessage());
+            }
         }
     }
 
@@ -185,7 +189,7 @@ public final class AutorizadorViewController {
             if (partes.length == 3) {
                 FileChooser fc = new FileChooser();
                 fc.setTitle("Guardar documento de respaldo");
-                fc.setInitialFileName(partes[1]);
+                fc.setInitialFileName(sanitizarNombreGuardado(partes[1]));
                 File destino = fc.showSaveDialog(obtenerVentana());
                 if (destino != null) {
                     try {
@@ -395,6 +399,15 @@ public final class AutorizadorViewController {
 
     private Window obtenerVentana() {
         return tblOrdenesPendientes.getScene() != null ? tblOrdenesPendientes.getScene().getWindow() : null;
+    }
+
+    private static String sanitizarNombreGuardado(String raw) {
+        String base = raw == null ? "respaldo" : raw.replace('\\', '_').replace('/', '_');
+        base = base.replaceAll("[<>:\"|?*\\x00-\\x1F]", "_").trim();
+        while (base.contains("..")) {
+            base = base.replace("..", ".");
+        }
+        return base.isEmpty() || ".".equals(base) ? "respaldo" : base;
     }
 
     private static void mostrarAlerta(Alert.AlertType tipo, String titulo, String mensaje) {
